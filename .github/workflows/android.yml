@@ -24,9 +24,10 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '
+          java-version: '17'
 
-                - name: Install Android SDK
+        
+      - name: Install Android SDK
         shell: bash
         run: |
           set -euxo pipefail
@@ -53,8 +54,6 @@ jobs:
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
-
-  
 
 
       - name: Install Godot
@@ -119,4 +118,3 @@ jobs:
           name: FLUX-CORE-RP-Alpha-0.1
           path: build/FLUX-CORE-RP-Alpha-0.1.apk
           if-no-files-found: error
-
