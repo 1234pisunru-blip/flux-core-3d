@@ -24,12 +24,12 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '
 
-      - name: Install Android SDK
+                - name: Install Android SDK
         shell: bash
         run: |
-          set -e
+          set -euxo pipefail
 
           mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
 
@@ -45,12 +45,17 @@ jobs:
 
           export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
 
-          yes | sdkmanager --licenses >/dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --version
 
-          sdkmanager \
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
+
+  
+
 
       - name: Install Godot
         shell: bash
