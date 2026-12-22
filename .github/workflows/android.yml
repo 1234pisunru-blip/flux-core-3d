@@ -8,31 +8,110 @@ on:
 
 jobs:
   build-apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
-    container:
-     image: barichello/godot-ci:4.3.0
-              
-             
+    env:
+      ANDROID_SDK_ROOT: ${{ github.workspace }}/android-sdk
+      ANDROID_HOME: ${{ github.workspace }}/android-sdk
+      GODOT_VERSION: 4.3
+      GODOT_DIR: ${{ github.workspace }}/godot
 
     steps:
-      - name: Download source
+      - name: Download project
         uses: actions/checkout@v4
 
-      - name: Check project
-        run: |
-          godot --headless --path . --editor --quit
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Build APK
+      - name: Install Android SDK
+        shell: bash
         run: |
+          set -e
+
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+
+          wget -q \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+            -O android-command-line-tools.zip
+
+          mkdir -p android-tools-temp
+          unzip -q android-command-line-tools.zip -d android-tools-temp
+
+          mv android-tools-temp/cmdline-tools \
+            "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
+
+          yes | sdkmanager --licenses >/dev/null || true
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
+
+      - name: Install Godot
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p "$GODOT_DIR"
+
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
+            -O godot.zip
+
+          unzip -q godot.zip -d "$GODOT_DIR"
+
+          mv "$GODOT_DIR/Godot_v4.3-stable_linux.x86_64" \
+            "$GODOT_DIR/godot"
+
+          chmod +x "$GODOT_DIR/godot"
+
+      - name: Install Godot Android templates
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz \
+            -O godot-templates.tpz
+
+          unzip -q godot-templates.tpz -d godot-template-temp
+
+          mv godot-template-temp/templates/* \
+            "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+      - name: Check project
+        shell: bash
+        run: |
+          "$GODOT_DIR/godot" \
+            --headless \
+            --path "$GITHUB_WORKSPACE" \
+            --editor \
+            --quit
+
+      - name: Build Android APK
+        shell: bash
+        run: |
+          set -e
+
           mkdir -p build
-          godot --headless \
-            --path . \
+
+          "$GODOT_DIR/godot" \
+            --headless \
+            --path "$GITHUB_WORKSPACE" \
             --export-debug "Android" \
-            build/FLUX-CORE-RP-Alpha-0.1.apk
+            "$GITHUB_WORKSPACE/build/FLUX-CORE-RP-Alpha-0.1.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: FLUX-CORE-RP-Alpha-0.1
           path: build/FLUX-CORE-RP-Alpha-0.1.apk
+          if-no-files-found: error
+
