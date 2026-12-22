@@ -11,22 +11,30 @@ jobs:
     runs-on: ubuntu-22.04
 
     env:
-      ANDROID_SDK_ROOT: ${{ github.workspace }}/android-sdk
-      ANDROID_HOME: ${{ github.workspace }}/android-sdk
       GODOT_VERSION: 4.3
       GODOT_DIR: ${{ github.workspace }}/godot
+      ANDROID_SDK_ROOT: ${{ github.workspace }}/android-sdk
+      ANDROID_HOME: ${{ github.workspace }}/android-sdk
 
     steps:
       - name: Download project
         uses: actions/checkout@v4
 
-      - name: Install Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+      - name: Install required packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            wget \
+            unzip \
+            openjdk-17-jdk \
+            libfontconfig1 \
+            libgl1 \
+            libxcursor1 \
+            libxinerama1 \
+            libxrandr2 \
+            libxi6 \
+            libasound2
 
-        
       - name: Install Android SDK
         shell: bash
         run: |
@@ -55,11 +63,10 @@ jobs:
             "platforms;android-34" \
             "build-tools;34.0.0"
 
-
       - name: Install Godot
         shell: bash
         run: |
-          set -e
+          set -euxo pipefail
 
           mkdir -p "$GODOT_DIR"
 
@@ -74,35 +81,66 @@ jobs:
 
           chmod +x "$GODOT_DIR/godot"
 
-      - name: Install Godot Android templates
+          "$GODOT_DIR/godot" --version
+
+      - name: Install Godot Android export templates
         shell: bash
         run: |
-          set -e
+          set -euxo pipefail
 
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable/templates"
 
           wget -q \
             https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz \
             -O godot-templates.tpz
 
+          mkdir -p godot-template-temp
           unzip -q godot-templates.tpz -d godot-template-temp
 
-          mv godot-template-temp/templates/* \
-            "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          cp godot-template-temp/templates/* \
+            "$HOME/.local/share/godot/export_templates/4.3.stable/templates/"
+
+          ls -la "$HOME/.local/share/godot/export_templates/4.3.stable/templates"
+
+      - name: Configure Godot Android paths
+        shell: bash
+        run: |
+          set -euxo pipefail
+
+          mkdir -p "$HOME/.config/godot"
+
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "/usr/lib/jvm/temurin-17-jdk-amd64"
+          EOF
+
+          cat "$HOME/.config/godot/editor_settings-4.tres"
 
       - name: Check project
         shell: bash
         run: |
+          set -euxo pipefail
+
           "$GODOT_DIR/godot" \
             --headless \
             --path "$GITHUB_WORKSPACE" \
             --editor \
             --quit
 
+      - name: Check Android preset
+        shell: bash
+        run: |
+          set -euxo pipefail
+
+          grep -A30 -B2 'name="Android"' export_presets.cfg
+
       - name: Build Android APK
         shell: bash
         run: |
-          set -e
+          set -euxo pipefail
 
           mkdir -p build
 
@@ -111,6 +149,9 @@ jobs:
             --path "$GITHUB_WORKSPACE" \
             --export-debug "Android" \
             "$GITHUB_WORKSPACE/build/FLUX-CORE-RP-Alpha-0.1.apk"
+
+          test -f build/FLUX-CORE-RP-Alpha-0.1.apk
+          ls -lh build/FLUX-CORE-RP-Alpha-0.1.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
