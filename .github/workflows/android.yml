@@ -1,0 +1,36 @@
+name: Build FLUX-CORE Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Check project
+        run: |
+          godot --headless --path . --editor --quit
+
+      - name: Build APK
+        run: |
+          mkdir -p build
+          godot --headless \
+            --path . \
+            --export-debug "Android" \
+            build/FLUX-CORE-RP-Alpha-0.1.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-CORE-RP-Alpha-0.1
+          path: build/FLUX-CORE-RP-Alpha-0.1.apk
